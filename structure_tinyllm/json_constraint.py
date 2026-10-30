@@ -2,6 +2,7 @@ import torch
 import llguidance, llguidance.torch
 from pydantic import BaseModel
 from .generator import Generator
+from .hf_model import ImagePrompt
 
 class JsonConstraint:
     def __init__(self, ll_tok: llguidance.LLTokenizer, schema: type[BaseModel]) -> None:
@@ -35,7 +36,7 @@ class JsonConstraint:
 def get_json[T: BaseModel](
     gen: Generator,
     ll_tok: llguidance.LLTokenizer,
-    prompt: str,
+    prompt: str | ImagePrompt,
     schema: type[T],
     temperature: float = 0.0,
 ) -> T:

@@ -15,5 +15,7 @@ setup(
         "transformers",
         "llguidance",
         "pydantic>=2",
+        "pillow",
     ],
+    extras_require={"test": ["pytest"]},
 )

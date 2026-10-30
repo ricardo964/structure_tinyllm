@@ -1,4 +1,5 @@
 import itertools
+from typing import Any
 import torch
 from .protocols import Constraint, LanguageModel
 
@@ -26,34 +27,34 @@ class Generator:
 
     def generate(
         self,
-        prompt: str,
+        prompt: Any,
         constraint: Constraint | None = None,
         temperature: float = 0.0,
         max_tokens: int | None = None,
     ) -> str:
-        """Generate until EOS or the constraint is done; max_tokens=None means no limit."""
-        constraint = constraint or NoConstraint()
-        pending = self.model.encode(prompt)
-        if not pending:
-            raise ValueError("empty prompt")
+        """Generate until EOS or the constraint is done; max_tokens=None means no limit.
 
-        cache = None
+        The prompt is whatever the model's prefill accepts (a str, or an ImagePrompt for HFModel).
+        """
+        constraint = constraint or NoConstraint()
+        logits, cache = self.model.prefill(prompt)
         output_ids: list[int] = []
+        pending: list[int] = []
 
         steps = itertools.count() if max_tokens is None else range(max_tokens)
         for _ in steps:
-            if constraint.is_done():
-                break
-
-            logits, cache = self.model.forward(pending, cache)
+            if pending:
+                logits, cache = self.model.forward(pending, cache)  # processes them all at once
             constraint.mask(logits)
             tok = sample(logits, temperature)
             forced = constraint.consume(tok)
             if tok == self.model.eos_token_id:
                 break
 
-            pending = [tok, *forced]  # the next forward processes them all at once
+            pending = [tok, *forced]
             output_ids.extend(pending)
+            if constraint.is_done():
+                break
 
         # decoding everything at once avoids breaking multibyte chars (á, ñ, emojis)
         return self.model.decode(output_ids)
